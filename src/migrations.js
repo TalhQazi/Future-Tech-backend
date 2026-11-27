@@ -87,6 +87,72 @@ const MIGRATIONS = [
       });
       return { created: 1 };
     }
+  },
+  {
+    name: '2026-11-futuretech-7-section-inspection-template',
+    async up() {
+      const name = 'FutureTech 7-Point Master Inspection';
+      if (await InspectionTemplate.exists({ name })) return { skipped: true };
+      const sec = (key, title, items) => ({
+        key,
+        name: title,
+        items: items.map(([k, n, hints = []]) => ({ key: k, name: n, measurementHints: hints }))
+      });
+      await InspectionTemplate.updateMany({ status: 'active' }, { $set: { status: 'retired' } });
+      await InspectionTemplate.create({
+        name,
+        version: 1,
+        status: 'active',
+        createdBy: 'system',
+        sections: [
+          sec('walkaround', '1. Initial Walk-Around / Exterior / Safety', [
+            ['ext_body_glass', 'Body panels, windshield & glass'],
+            ['ext_lights_signals', 'Headlights, brake lights & turn signals'],
+            ['ext_wipers_washers', 'Wiper blades & washer spray'],
+            ['ext_horn_mirrors', 'Horn, mirrors & safety latches']
+          ]),
+          sec('tires_brakes', '2. Tires / Wheels / Brakes', [
+            ['tread_lf', 'Left Front tire tread & condition', [{ label: 'Tread depth', unit: '32nds' }, { label: 'Pressure', unit: 'psi' }]],
+            ['tread_rf', 'Right Front tire tread & condition', [{ label: 'Tread depth', unit: '32nds' }, { label: 'Pressure', unit: 'psi' }]],
+            ['tread_lr', 'Left Rear tire tread & condition', [{ label: 'Tread depth', unit: '32nds' }, { label: 'Pressure', unit: 'psi' }]],
+            ['tread_rr', 'Right Rear tire tread & condition', [{ label: 'Tread depth', unit: '32nds' }, { label: 'Pressure', unit: 'psi' }]],
+            ['brake_pads_front', 'Front brake pads & rotors', [{ label: 'Pad thickness', unit: 'mm' }]],
+            ['brake_pads_rear', 'Rear brake pads & rotors', [{ label: 'Pad thickness', unit: 'mm' }]],
+            ['brake_lines_calipers', 'Brake hoses, lines & calipers']
+          ]),
+          sec('underhood', '3. Underhood / Fluids / Battery', [
+            ['engine_oil', 'Engine oil level & condition'],
+            ['coolant_system', 'Coolant level, hoses & radiator'],
+            ['brake_fluid', 'Brake fluid level & moisture test'],
+            ['trans_fluid', 'Transmission / transfer case fluid'],
+            ['battery_health', 'Battery & charging test', [{ label: 'Voltage', unit: 'V' }, { label: 'CCA', unit: 'CCA' }]],
+            ['belts_air_filter', 'Drive belts, engine & cabin air filters']
+          ]),
+          sec('chassis', '4. Steering / Suspension / Underbody / Driveline', [
+            ['steering_rack', 'Tie rods, steering rack & power steering'],
+            ['shocks_struts', 'Shocks, struts & control arm bushings'],
+            ['cv_axles_u_joints', 'CV boots, axles & driveshaft U-joints'],
+            ['exhaust_leaks', 'Exhaust system & underbody fluid leaks']
+          ]),
+          sec('electrical_hvac', '5. Electrical / HVAC / Interior Function', [
+            ['hvac_performance', 'A/C & heater vent performance', [{ label: 'Vent temp', unit: 'F' }]],
+            ['interior_controls', 'Switches, windows, locks & cluster warnings'],
+            ['charging_ports_adas', '12V outlets, backup camera & ADAS sensors']
+          ]),
+          sec('road_test', '6. Road Test / Operational Check', [
+            ['rt_engine_trans', 'Engine drivability & transmission shift quality'],
+            ['rt_braking_tracking', 'Braking smoothness, pull & steering alignment'],
+            ['rt_nvh', 'Road noise, vibration & harshness (NVH)']
+          ]),
+          sec('final_review', '7. Scan / Maintenance / Final Review', [
+            ['obd_health_scan', 'Pre-repair OBD-II / OEM health scan'],
+            ['maintenance_intervals', 'OEM interval & recall review'],
+            ['final_qa_signoff', 'Technician accuracy & evidence review']
+          ])
+        ]
+      });
+      return { created: 1, template: name };
+    }
   }
 ];
 

@@ -54,7 +54,7 @@ const TECHNICIAN = [
   'ros:read', 'ros:safety',
   'inspections:read', 'inspections:write', 'inspections:complete', 'findings:correct',
   'evidence:read', 'evidence:write',
-  'catalog:read', 'estimates:read',
+  'catalog:read',
   'inventory:read', 'parts:request',
   'jobs:execute', 'time:clock',
   'messages:read', 'messages:internal',
@@ -62,6 +62,27 @@ const TECHNICIAN = [
   'techdata:read', 'fixes:read', 'parts_intel:read', 'parts_intel:write',
   'forum:read', 'forum:write', 'fuel:read', 'predictive:read',
   'ai:use', 'intelligence:vehicle'
+];
+
+const INSPECTION_TECH = [
+  'users:read', 'locations:read',
+  'customers:read', 'vehicles:read', 'appointments:read',
+  'ros:read', 'ros:safety',
+  'inspections:read', 'inspections:write', 'inspections:complete', 'findings:correct',
+  'evidence:read', 'evidence:write',
+  'diagnostics:read', 'techdata:read', 'fixes:read',
+  'messages:read', 'messages:internal',
+  'time:clock'
+];
+
+const QC = [
+  'users:read', 'locations:read',
+  'customers:read', 'vehicles:read', 'appointments:read',
+  'ros:read', 'ros:qc', 'ros:safety',
+  'inspections:read', 'evidence:read', 'evidence:write',
+  'diagnostics:read', 'techdata:read', 'fixes:read',
+  'jobs:execute', 'time:clock',
+  'messages:read', 'messages:internal'
 ];
 
 const PARTS = [
@@ -84,7 +105,7 @@ const ACCOUNTING = [
 ];
 
 const MANAGER = [...new Set([
-  ...ADVISOR, ...TECHNICIAN, ...PARTS, ...ACCOUNTING,
+  ...ADVISOR, ...TECHNICIAN, ...INSPECTION_TECH, ...QC, ...PARTS, ...ACCOUNTING,
   'users:manage', 'locations:manage', 'ros:close', 'ros:qc', 'ros:override', 'time:correct',
   'catalog:manage', 'devices:manage', 'devices:command_privileged',
   'techdata:manage', 'techdata:review', 'fixes:verify', 'forum:moderate', 'predictive:manage',
@@ -106,6 +127,8 @@ const CUSTOMER = ['portal:access'];
 export const ROLE_PERMISSIONS = Object.freeze({
   advisor: new Set(ADVISOR),
   technician: new Set(TECHNICIAN),
+  inspection_tech: new Set(INSPECTION_TECH),
+  qc: new Set(QC),
   parts: new Set(PARTS),
   accounting: new Set(ACCOUNTING),
   manager: new Set(MANAGER),
@@ -118,8 +141,11 @@ export const hasPermission = (role, permission) => Boolean(ROLE_PERMISSIONS[role
 
 export const permissionsFor = (role) => [...(ROLE_PERMISSIONS[role] || [])].sort();
 
+// Technicians & inspection techs must never see prices, invoices, margins or financial data.
+export const isTechNoPricing = (role) => ['technician', 'inspection_tech'].includes(role);
+
 // Which roles a manager may create/edit; only admins manage managers and admins.
 export const MANAGEABLE_ROLES = Object.freeze({
-  admin: ['advisor', 'technician', 'parts', 'accounting', 'manager', 'executive', 'admin'],
-  manager: ['advisor', 'technician', 'parts', 'accounting']
+  admin: ['advisor', 'technician', 'inspection_tech', 'qc', 'parts', 'accounting', 'manager', 'executive', 'admin'],
+  manager: ['advisor', 'technician', 'inspection_tech', 'qc', 'parts', 'accounting']
 });

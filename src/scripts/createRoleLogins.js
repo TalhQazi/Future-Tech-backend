@@ -17,6 +17,8 @@ const ACCOUNTS = [
   { role: 'manager', name: 'Shop Manager', email: 'manager@futuretech.com' },
   { role: 'advisor', name: 'Service Advisor', email: 'advisor@futuretech.com' },
   { role: 'technician', name: 'Master Technician', email: 'tech@futuretech.com', specialty: 'Diagnostics' },
+  { role: 'inspection_tech', name: 'Inspection Technician', email: 'inspector@futuretech.com', specialty: 'Multi-Point Inspection' },
+  { role: 'qc', name: 'Quality Control Lead', email: 'qc@futuretech.com', specialty: 'Quality Assurance' },
   { role: 'parts', name: 'Parts Specialist', email: 'parts@futuretech.com' },
   { role: 'accounting', name: 'Billing Controller', email: 'accounting@futuretech.com' },
   { role: 'executive', name: 'Corporate Executive', email: 'executive@futuretech.com' },

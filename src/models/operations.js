@@ -131,7 +131,29 @@ const RepairOrderSchema = new Schema({
     roadTestPerformed: Boolean,
     inspectedBy: String,
     at: Date,
-    notes: String
+    notes: String,
+    returnReason: String,
+    returnedToTechId: String
+  },
+  intake: {
+    platePhotoId: String,
+    odometerPhotoId: String,
+    vinPhotoId: String,
+    vinBarcodeVerified: { type: Boolean, default: false },
+    ocrConfidence: Number,
+    mileageWarning: String,
+    exteriorPhotos: {
+      front: String,
+      rear: String,
+      driver: String,
+      passenger: String
+    },
+    damagePhotoIds: { type: [String], default: [] },
+    walkaroundVideoId: String,
+    completedSteps: { type: [String], default: [] },
+    completenessPct: { type: Number, default: 0 },
+    completedAt: Date,
+    completedBy: String
   },
   timeline: { type: [TimelineEventSchema], default: [] },
   estimateId: String,

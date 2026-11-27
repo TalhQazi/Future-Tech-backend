@@ -18,6 +18,14 @@ const InspectionTemplateSchema = new Schema({
   createdBy: String
 }, baseOptions());
 
+const AssignmentSchema = new Schema({
+  targetKey: { type: String, required: true }, // sectionKey or itemKey
+  techId: { type: String, required: true },
+  techName: { type: String, default: '' },
+  assignedBy: String,
+  assignedAt: { type: Date, default: Date.now }
+}, { _id: false });
+
 const InspectionSchema = new Schema({
   id: idField,
   roId: { type: String, required: true, index: true },
@@ -26,6 +34,11 @@ const InspectionSchema = new Schema({
   templateId: String,
   templateVersion: Number,
   techId: String,
+  sectionAssignments: { type: [AssignmentSchema], default: [] },
+  itemAssignments: { type: [AssignmentSchema], default: [] },
+  overrideCompleted: { type: Boolean, default: false },
+  overrideReason: String,
+  overrideBy: String,
   status: { type: String, enum: ['pending', 'in_progress', 'completed'], default: 'pending' },
   startedAt: Date,
   completedAt: Date,
@@ -72,6 +85,13 @@ const FindingSchema = new Schema({
   supersededById: String,
   correctionReason: String,
   customerDecision: { type: String, enum: ['none', 'approved', 'declined', 'deferred'], default: 'none' },
+  assignedTechId: String,
+  assignedTechName: String,
+  inspectedByTechId: String,
+  inspectedByTechName: String,
+  deviceEventTime: Date,
+  serverSyncedAt: Date,
+  clientId: { type: String, sparse: true, index: true },
   createdBy: String,
   updatedBy: String
 }, baseOptions());
@@ -98,6 +118,13 @@ const EvidenceSchema = new Schema({
   sessionId: String,
   forumThreadId: String,
   locationId: String,
+  storeId: String,
+  deviceId: String,
+  concernId: String,
+  jobId: String,
+  mediaCategory: { type: String, default: 'inspection' },
+  durationSeconds: Number,
+  thumbnailKey: String,
   visibility: { type: String, enum: ['internal', 'customer'], default: 'customer' },
   capturedAt: { type: Date, default: Date.now },
   capturedBy: String,

@@ -17,6 +17,8 @@ const staffOr = (perm) => requireAnyPermission(perm, 'portal:access');
 // ---- evidence --------------------------------------------------------------------------
 r.post('/evidence', requirePermission('evidence:write'), evidenceUpload.single('file'), validate({ body: z.object({
   roId: id.optional(), findingId: id.optional(), sessionId: id.optional(), forumThreadId: id.optional(), vehicleId: id.optional(),
+  concernId: id.optional(), jobId: id.optional(), deviceId: text(128).optional(), storeId: id.optional(),
+  mediaCategory: text(60).optional(), durationSeconds: z.coerce.number().min(0).max(3600).optional(),
   kind: z.enum(['photo', 'video', 'audio', 'document', 'scan_report', 'signature']).optional(), caption: text(500).optional(),
   visibility: z.enum(['internal', 'customer']).optional(), clientId: text(100).optional(), supersedesId: id.optional(),
   reason: text(500).optional(), capturedAt: z.string().datetime({ offset: true }).optional()

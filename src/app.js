@@ -17,6 +17,7 @@ import operationsRoutes from './routes/v1/operations.js';
 import futuretechRoutes from './routes/v1/futuretech.js';
 import engagementRoutes from './routes/v1/engagement.js';
 import intelligenceRoutes from './routes/v1/intelligence.js';
+import mobileRoutes from './routes/v1/mobile.js';
 import mongoose from 'mongoose';
 // registers background job handlers
 import './services/messageService.js';
@@ -73,10 +74,10 @@ app.get('/api/v1/ready', (_req, res) => {
 });
 
 // Single authentication gate; only these paths are reachable without a session.
-const PUBLIC_PATHS = [/^\/auth\//, /^\/health$/, /^\/ready$/, /^\/payments\/stripe\/webhook$/, /^\/internal\/jobs\/run$/, /^\/automind\/ingest$/];
+const PUBLIC_PATHS = [/^\/auth\//, /^\/health$/, /^\/ready$/, /^\/payments\/stripe\/webhook$/, /^\/internal\/jobs\/run$/, /^\/automind\/ingest$/, /^\/public\/customer-report\//];
 app.use('/api/v1', (req, res, next) => (PUBLIC_PATHS.some(rx => rx.test(req.path)) ? next() : authenticate(req, res, next)));
 
-const routers = [['/auth', authRoutes], ['', adminRoutes], ['', crmRoutes], ['', roRoutes], ['', operationsRoutes], ['', futuretechRoutes], ['', engagementRoutes], ['', intelligenceRoutes]];
+const routers = [['/auth', authRoutes], ['', adminRoutes], ['', crmRoutes], ['', roRoutes], ['', operationsRoutes], ['', futuretechRoutes], ['', engagementRoutes], ['', intelligenceRoutes], ['', mobileRoutes]];
 for (const [prefix, router] of routers) {
   app.use(`/api/v1${prefix}`, router);
 }

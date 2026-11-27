@@ -12,6 +12,7 @@ import { customerOwnsVehicle } from './customerService.js';
 import { markCheckedIn } from './appointmentService.js';
 import { notifyRoles, notifyUsers } from './notificationService.js';
 import { assertLocation, locationFilter, findRoForAccess, projectCustomer, can } from '../security/access.js';
+import { isTechNoPricing } from '../security/permissions.js';
 import { notFound, badRequest, conflict, unprocessable, forbidden } from '../lib/errors.js';
 import { escapeRegex, toDTO, paginationMeta } from '../lib/http.js';
 import { uuid } from '../lib/crypto.js';
@@ -146,17 +147,22 @@ const enrichList = async (auth, ros) => {
   ]);
   const by = (arr, key = 'id') => new Map(arr.map(x => [x[key], x]));
   const cm = by(customers); const vm = by(vehicles); const um = by(users); const em = by(estimates, 'roId'); const im = by(invoices, 'roId');
-  return ros.map(r => ({
-    ...toDTO(r),
-    timeline: undefined,
-    customer: cm.get(r.customerId) ? projectCustomer(auth, toDTO(cm.get(r.customerId))) : null,
-    vehicle: vm.get(r.vehicleId) ? toDTO(vm.get(r.vehicleId)) : null,
-    assignedTech: um.get(r.assignedTechId) ? { id: r.assignedTechId, name: um.get(r.assignedTechId).name, specialty: um.get(r.assignedTechId).specialty } : null,
-    advisor: um.get(r.advisorId) ? { id: r.advisorId, name: um.get(r.advisorId).name } : null,
-    estimateStatus: em.get(r.id)?.status || null,
-    invoice: im.get(r.id) ? { number: im.get(r.id).invoiceNumber, status: im.get(r.id).status, paymentStatus: im.get(r.id).paymentStatus, totalCents: im.get(r.id).totals?.totalCents, balanceCents: im.get(r.id).balanceCents } : null,
-    openSafetyEscalations: (r.safetyEscalations || []).filter(s => !['resolved', 'customer_declined'].includes(s.status)).length
-  }));
+  const hidePricing = isTechNoPricing(auth.role);
+  return ros.map(r => {
+    const dto = toDTO(r);
+    if (hidePricing) delete dto.preauthorizedCents;
+    return {
+      ...dto,
+      timeline: undefined,
+      customer: cm.get(r.customerId) ? projectCustomer(auth, toDTO(cm.get(r.customerId))) : null,
+      vehicle: vm.get(r.vehicleId) ? toDTO(vm.get(r.vehicleId)) : null,
+      assignedTech: um.get(r.assignedTechId) ? { id: r.assignedTechId, name: um.get(r.assignedTechId).name, specialty: um.get(r.assignedTechId).specialty } : null,
+      advisor: um.get(r.advisorId) ? { id: r.advisorId, name: um.get(r.advisorId).name } : null,
+      estimateStatus: em.get(r.id)?.status || null,
+      invoice: hidePricing ? undefined : (im.get(r.id) ? { number: im.get(r.id).invoiceNumber, status: im.get(r.id).status, paymentStatus: im.get(r.id).paymentStatus, totalCents: im.get(r.id).totals?.totalCents, balanceCents: im.get(r.id).balanceCents } : null),
+      openSafetyEscalations: (r.safetyEscalations || []).filter(s => !['resolved', 'customer_declined'].includes(s.status)).length
+    };
+  });
 };
 
 export const listRepairOrders = async (auth, query) => {
@@ -219,6 +225,7 @@ export const getRepairOrder = async (auth, idOrNumber) => {
   ]);
   const plan = membership ? await MembershipPlan.findOne({ planId: membership.planId, version: membership.planVersion }).select('name code').lean() : null;
   const findingCounts = Object.fromEntries(findingsSummary.map(f => [f._id, f.n]));
+  const hidePricing = isTechNoPricing(auth.role);
   return {
     ...enriched,
     timeline: ro.timeline,
@@ -228,7 +235,7 @@ export const getRepairOrder = async (auth, idOrNumber) => {
       activeDtcs: (diagnostic.dtcs || []).filter(d => d.status !== 'cleared').map(d => ({ code: d.code, description: d.description, source: d.source })),
       scans: (diagnostic.scans || []).length, conclusion: diagnostic.conclusion, verification: diagnostic.verification
     } : null,
-    estimate,
+    estimate: hidePricing ? (estimate ? { id: estimate.id, estimateNumber: estimate.estimateNumber, status: estimate.status } : null) : estimate,
     partRequests: toDTO(partRequests),
     reservations: toDTO(reservations),
     clockedMinutesByTech: Object.fromEntries(timeAgg.map(t => [t._id, t.minutes])),
@@ -404,32 +411,45 @@ export const updateSafetyEscalation = async (req, idOrNumber, escalationId, inpu
 // ---------------------------------------------------------------------------
 // Quality control, closing, cancelling
 // ---------------------------------------------------------------------------
-export const recordQualityControl = async (req, idOrNumber, { checklist, roadTestPerformed, passed, notes }) => {
+export const recordQualityControl = async (req, idOrNumber, { checklist, roadTestPerformed, passed, notes, returnReason, returnedToTechId }) => {
   const ro = await findRoForAccess(req.auth, idOrNumber);
   if (ro.status !== 'quality_check') throw conflict('Move the repair order to quality check first', 'INVALID_STATE');
   if (!checklist?.length) throw badRequest('QC checklist results are required');
   const allPassed = checklist.every(c => c.passed);
   if (passed && !allPassed) throw badRequest('QC cannot pass while checklist items failed');
+  if (!passed && !returnReason && !notes) throw badRequest('A reason is required when returning work to a technician');
   const openSafety = ro.safetyEscalations.filter(s => !['resolved', 'customer_declined', 'repair_authorized'].includes(s.status));
   if (passed && openSafety.length) throw unprocessable('Resolve or document all safety escalations before releasing the vehicle', undefined, 'OPEN_SAFETY_ESCALATION');
   const selfInspected = ro.jobs.length > 0 && ro.jobs.every(j => j.techId === req.auth.userId);
   const nextStatus = passed ? 'ready_for_pickup' : 'in_progress';
+  const targetTechId = !passed ? (returnedToTechId || ro.assignedTechId || ro.jobs.find(j => j.techId)?.techId) : undefined;
   const updated = await RepairOrder.findOneAndUpdate({ id: ro.id, status: 'quality_check' }, {
     $set: {
       status: nextStatus,
-      qc: { status: passed ? 'passed' : 'failed', checklist, roadTestPerformed: Boolean(roadTestPerformed), inspectedBy: req.auth.userId, at: new Date(), notes },
+      qc: {
+        status: passed ? 'passed' : 'failed',
+        checklist,
+        roadTestPerformed: Boolean(roadTestPerformed),
+        inspectedBy: req.auth.userId,
+        at: new Date(),
+        notes,
+        ...(!passed ? { returnReason: returnReason || notes, returnedToTechId: targetTechId } : {})
+      },
       ...(passed ? Object.fromEntries(ro.jobs.map((j, i) => [`jobs.${i}.status`, j.status === 'completed' ? 'verified' : j.status])) : {})
     },
     $inc: { __v: 1 },
-    $push: { timeline: timelineEvent(req.auth, 'qc', passed ? 'Quality check passed — ready for pickup' : `Quality check failed: ${notes || 'see checklist'}`, passed) }
+    $push: { timeline: timelineEvent(req.auth, 'qc', passed ? 'Quality check passed — ready for pickup' : `Quality check returned to tech: ${returnReason || notes || 'see checklist'}`, passed) }
   }, { new: true });
   if (!updated) throw conflict('Repair order changed; reload and try again');
   await audit(req, {
     eventType: passed ? 'QC_PASSED' : 'QC_FAILED', category: selfInspected ? 'override' : 'operational', entityType: 'RepairOrder', entityId: ro.id, locationId: ro.locationId,
+    reason: returnReason || notes,
     action: `QC ${passed ? 'passed' : 'failed'} on ${ro.roNumber}${selfInspected ? ' (inspected by the technician who performed the work)' : ''}`
   });
   if (passed && ro.advisorId) {
     await notifyUsers([ro.advisorId], { type: 'ro_ready', title: `${ro.roNumber} ready for pickup`, link: `#/app/ro/${ro.id}`, entityType: 'RepairOrder', entityId: ro.id });
+  } else if (!passed && targetTechId) {
+    await notifyUsers([targetTechId], { type: 'qc_returned', severity: 'warning', title: `${ro.roNumber} returned from QC`, body: returnReason || notes || 'See QC checklist', link: `#/app/ro/${ro.id}`, entityType: 'RepairOrder', entityId: ro.id });
   }
   return getRepairOrder(req.auth, ro.id);
 };

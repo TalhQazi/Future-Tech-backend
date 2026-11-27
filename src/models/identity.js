@@ -1,6 +1,6 @@
 import { Schema, idField, baseOptions, immutablePlugin, model } from './common.js';
 
-export const ROLES = ['advisor', 'technician', 'manager', 'parts', 'accounting', 'executive', 'admin', 'customer'];
+export const ROLES = ['advisor', 'technician', 'inspection_tech', 'qc', 'manager', 'parts', 'accounting', 'executive', 'admin', 'customer'];
 export const STAFF_ROLES = ROLES.filter(r => r !== 'customer');
 export const MFA_REQUIRED_ROLES = ['manager', 'admin', 'accounting', 'executive'];
 
@@ -145,9 +145,27 @@ const JobSchema = new Schema({
 }, baseOptions());
 JobSchema.index({ status: 1, runAt: 1 });
 
+const MobileDeviceSchema = new Schema({
+  id: idField,
+  deviceId: { type: String, required: true, unique: true, trim: true },
+  userId: { type: String, required: true, index: true },
+  locationId: { type: String, index: true },
+  name: { type: String, default: 'Shop Tablet' },
+  platform: { type: String, enum: ['ios', 'android', 'web', 'unknown'], default: 'unknown' },
+  osVersion: { type: String, default: '' },
+  appVersion: { type: String, default: '' },
+  pushToken: { type: String, default: '' },
+  status: { type: String, enum: ['active', 'revoked'], default: 'active', index: true },
+  lastSeenAt: { type: Date, default: Date.now },
+  revokedAt: Date,
+  revokedBy: String,
+  revokedReason: String
+}, baseOptions());
+
 export const User = model('User', UserSchema, 'users');
 export const Session = model('Session', SessionSchema, 'sessions');
 export const RefreshToken = model('RefreshToken', RefreshTokenSchema, 'refreshtokens');
+export const MobileDevice = model('MobileDevice', MobileDeviceSchema, 'mobiledevices');
 export const AuditEvent = model('AuditEvent', AuditEventSchema, 'auditlogs');
 export const IdempotencyRecord = model('IdempotencyRecord', IdempotencyRecordSchema, 'idempotencyrecords');
 export const Counter = model('Counter', CounterSchema, 'counters');

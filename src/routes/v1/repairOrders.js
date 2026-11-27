@@ -40,7 +40,7 @@ r.post('/repair-orders/:id/safety-escalations/:escId', requirePermission('ros:wr
   action: z.enum(['acknowledge', 'customer_notified', 'customer_decision', 'resolve']), method: text(40).optional(), decision: z.enum(['repair', 'declined']).optional(),
   signatureEvidenceId: id.optional(), note: text(1000).optional(), resolution: text(1000).optional()
 }) }), h(async (req, res) => ok(res, { repairOrder: await ros.updateSafetyEscalation(req, req.params.id, req.params.escId, req.body) })));
-r.post('/repair-orders/:id/qc', requirePermission('ros:qc'), validate({ body: z.object({ checklist: z.array(z.object({ item: reqText(200), passed: z.boolean(), note: text(500).optional() })).min(1), roadTestPerformed: z.boolean().optional(), passed: z.boolean(), notes: text(1000).optional() }) }),
+r.post('/repair-orders/:id/qc', requirePermission('ros:qc'), validate({ body: z.object({ checklist: z.array(z.object({ item: reqText(200), passed: z.boolean(), note: text(500).optional() })).min(1), roadTestPerformed: z.boolean().optional(), passed: z.boolean(), notes: text(1000).optional(), returnReason: text(1000).optional(), returnedToTechId: id.optional() }) }),
   h(async (req, res) => ok(res, { repairOrder: await ros.recordQualityControl(req, req.params.id, req.body) })));
 r.post('/repair-orders/:id/close', requirePermission('ros:close'), idempotent(), validate({ body: z.object({ odometerOut: z.number().int().min(0).optional(), overrideReason: text(500).optional() }) }),
   h(async (req, res) => ok(res, { repairOrder: await ros.closeRepairOrder(req, req.params.id, req.body) })));
@@ -70,9 +70,16 @@ r.post('/repair-orders/:id/inspection/start', requirePermission('inspections:wri
 r.post('/repair-orders/:id/inspection/findings', requirePermission('inspections:write'), idempotent(), validate({ body: z.object({
   findingId: id.optional(), itemKey: text(60).optional(), category: text(80).optional(), name: reqText(160),
   condition: z.enum(FINDING_CONDITIONS), severity: z.enum(FINDING_SEVERITIES).nullable().optional(),
-  notes: text(4000).optional(), recommendation: text(2000).optional(), measurements, raiseEscalation: z.boolean().optional()
+  notes: text(4000).optional(), recommendation: text(2000).optional(), measurements, raiseEscalation: z.boolean().optional(),
+  clientId: text(100).optional(), assignedTechId: id.optional(), deviceEventTime: z.string().datetime({ offset: true }).optional()
 }) }), h(async (req, res) => ok(res, { finding: await insp.saveFinding(req, req.params.id, req.body, expectedVersion(req)) })));
-r.post('/repair-orders/:id/inspection/complete', requirePermission('inspections:complete'), h(async (req, res) => ok(res, await insp.completeInspection(req, req.params.id))));
+r.post('/repair-orders/:id/inspection/assignments', requirePermission('ros:dispatch'), validate({ body: z.object({
+  techId: id.nullable().optional(),
+  sectionAssignments: z.array(z.object({ targetKey: reqText(60), techId: id })).optional(),
+  itemAssignments: z.array(z.object({ targetKey: reqText(60), techId: id })).optional()
+}) }), h(async (req, res) => ok(res, await insp.assignInspection(req, req.params.id, req.body))));
+r.post('/repair-orders/:id/inspection/complete', requirePermission('inspections:complete'), validate({ body: z.object({ overrideReason: text(500).optional() }).optional() }),
+  h(async (req, res) => ok(res, await insp.completeInspection(req, req.params.id, req.body || {}))));
 r.post('/findings/:id/corrections', requirePermission('findings:correct'), validate({ body: z.object({
   reason: reqText(1000), condition: z.enum(FINDING_CONDITIONS).optional(), severity: z.enum(FINDING_SEVERITIES).nullable().optional(),
   notes: text(4000).optional(), recommendation: text(2000).optional(), measurements

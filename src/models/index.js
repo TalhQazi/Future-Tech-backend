@@ -15,3 +15,4 @@ export * from './communications.js';
 export * from './diagnostics.js';
 export * from './intelligence.js';
 export * from './economics.js';
+export * from './mobile.js';
